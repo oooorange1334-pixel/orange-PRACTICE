@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+<title>慢病用药小管家</title>
+<script src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+*{-webkit-tap-highlight-color:transparent;box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:-apple-system,'PingFang SC','Helvetica Neue',sans-serif;background:#f7f4fb}
+::-webkit-scrollbar{display:none}
+
+/* ── Design Tokens (参考图片：粉紫渐变、柔和奶油色) ── */
+:root{
+  --c1:#f4869a;   /* 珊瑚粉 */
+  --c2:#8e8fda;   /* 柔紫蓝 */
+  --c3:#f9a8b8;   /* 浅粉 */
+  --bg:#f7f4fb;   /* 奶紫底 */
+  --card:#fff;
+  --text:#2d2d3a;
+  --sub:#9b97b2;
+}
+
+/* ── Gradients ── */
+.g-pink{background:linear-gradient(135deg,#f4869a,#f9a8b8)}
+.g-purple{background:linear-gradient(135deg,#8e8fda,#b5b4ee)}
+.g-coral{background:linear-gradient(135deg,#f78ca2,#f4a261)}
+.g-main{background:linear-gradient(135deg,#a78bfa,#8e8fda)}
+.g-soft{background:linear-gradient(160deg,#fdf4f8 0%,#f0eeff 100%)}
+
+/* ── Text gradient ── */
+.gt{background:linear-gradient(135deg,#8e8fda,#c084fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+
+/* ── Shadows ── */
+.cs{box-shadow:0 4px 20px rgba(142,143,218,.13)}
+.cs-pink{box-shadow:0 6px 24px rgba(244,134,154,.25)}
+.cs-purple{box-shadow:0 6px 24px rgba(142,143,218,.28)}
+
+/* ── Animations ── */
+@keyframes su{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes fi{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pop{0%{transform:scale(.85);opacity:0}60%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}
+.su{animation:su .32s cubic-bezier(.32,.72,0,1) forwards}
+.fi{animation:fi .28s ease forwards}
+.pop{animation:pop .3s cubic-bezier(.34,1.56,.64,1) forwards}
+.sp{animation:spin 1.2s linear infinite}
+
+input,textarea{-webkit-appearance:none;outline:none}
+
+/* ── Elder mode ── */
+.elder-root{font-size:1.22rem}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef} = React;
+
+/* ══════════════════════════════════════════════
+   ICONS
+══════════════════════════════════════════════ */
+const ip=(s=20)=>({width:s,height:s,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'});
+const IHome=({s=22,c,...p})=><svg {...ip(s)} stroke={c||'currentColor'} {...p}><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>;
+const IScan=({s=22,c,...p})=><svg {...ip(s)} stroke={c||'currentColor'} {...p}><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>;
+const IBook=({s=22,c,...p})=><svg {...ip(s)} stroke={c||'currentColor'} {...p}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>;
+const IUser=({s=22,c,...p})=><svg {...ip(s)} stroke={c||'currentColor'} {...p}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>;
+const IBell=({s=20,...p})=><svg {...ip(s)} {...p}><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>;
+const ICheck=({s=20,...p})=><svg {...ip(s)} {...p}><polyline points="20 6 9 17 4 12"/></svg>;
+const IClose=({s=20,...p})=><svg {...ip(s)} {...p}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>;
+const IChevR=({s=18,...p})=><svg {...ip(s)} {...p}><polyline points="9 18 15 12 9 6"/></svg>;
+const IChevD=({s=18,...p})=><svg {...ip(s)} {...p}><polyline points="6 9 12 15 18 9"/></svg>;
+const ICamera=({s=20,...p})=><svg {...ip(s)} {...p}><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>;
+const IImg=({s=20,...p})=><svg {...ip(s)} {...p}><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>;
+const IFile=({s=20,...p})=><svg {...ip(s)} {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>;
+const IShield=({s=13,...p})=><svg {...ip(s)} {...p}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>;
+const IZap=({s=18,...p})=><svg {...ip(s)} {...p}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>;
+const IMic=({s=18,...p})=><svg {...ip(s)} {...p}><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>;
+const ISend=({s=16,...p})=><svg {...ip(s)} {...p}><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>;
+const ILoader=({s=18,...p})=><svg {...ip(s)} className="sp" {...p}><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"/></svg>;
+const IPackage=({s=16,...p})=><svg {...ip(s)} {...p}><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>;
+const IHeart=({s=18,...p})=><svg {...ip(s)} {...p}><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>;
+const ICal=({s=15,...p})=><svg {...ip(s)} {...p}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>;
+const IPlus=({s=16,...p})=><svg {...ip(s)} {...p}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>;
+const IEdit=({s=14,...p})=><svg {...ip(s)} {...p}><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>;
+const IRefresh=({s=13,...p})=><svg {...ip(s)} {...p}><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>;
+const IActivity=({s=15,...p})=><svg {...ip(s)} {...p}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>;
+const IPhone=({s=15,...p})=><svg {...ip(s)} {...p}><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13.1 19.79 19.79 0 0 1 1.62 4.43 2 2 0 0 1 3.6 2.18L6.61 2a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.59 9.91a16 16 0 0 0 6.29 6.29l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>;
+const IStar=({s=15,...p})=><svg {...ip(s)} {...p}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>;
+const IBrain=({s=22,...p})=><svg {...ip(s)} {...p}><path d="M9.5 2a2.5 2.5 0 0 1 5 0"/><path d="M12 2c-3 0-6 2.7-6 6 0 1.7.7 3.2 1.8 4.3"/><path d="M12 2c3 0 6 2.7 6 6 0 1.7-.7 3.2-1.8 4.3"/><ellipse cx="12" cy="17" rx="5.5" ry="5"/></svg>;
+const ISearch=({s=22,...p})=><svg {...ip(s)} {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><circle cx="11" cy="15" r="2"/><line x1="13" y1="17" x2="15" y2="19"/></svg>;
+const IClipboard=({s=22,...p})=><svg {...ip(s)} {...p}><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 12 2 2 4-4"/></svg>;
+
+/* ══════════════════════════════════════════════
+   MOCK DATA
+══════════════════════════════════════════════ */
+const MEDS=[
+  {id:'m1',name:'非布司他片',dosage:'40mg / 1片',anchor:'morning',anchorLabel:'早餐后',anchorIcon:'🌅',remaining:1, color:'#f4869a',grad:'g-pink', tip:'需多饮水，避免与葡萄柚同服',spec:'40mg/片',usage:'每日1次，早餐后服用'},
+  {id:'m2',name:'苯溴马隆片',dosage:'50mg / 1片',anchor:'morning',anchorLabel:'早餐后',anchorIcon:'🌅',remaining:14,color:'#8e8fda',grad:'g-purple',tip:'服药期间每日饮水2000ml以上',spec:'50mg/片',usage:'每日1次，早餐后服用'},
+  {id:'m3',name:'苯磺酸氨氯地平',dosage:'5mg / 1片', anchor:'noon',  anchorLabel:'午餐后',anchorIcon:'☀️',remaining:8, color:'#f78ca2',grad:'g-coral', tip:'固定每日同一时间服用，勿漏服',spec:'5mg/片', usage:'每日1次，午餐后服用'},
+  {id:'m4',name:'阿托伐他汀钙片',dosage:'20mg / 1片',anchor:'night', anchorLabel:'睡前',  anchorIcon:'🌙',remaining:22,color:'#a78bfa',grad:'g-main', tip:'晚上服效果最佳，避免大量柚汁',spec:'20mg/片',usage:'每日1次，睡前服用'},
+];
+const ANCHORS=[
+  {key:'morning',label:'早餐后',icon:'🌅',time:'07:30'},
+  {key:'noon',   label:'午餐后',icon:'☀️', time:'12:00'},
+  {key:'night',  label:'睡前',  icon:'🌙', time:'21:30'},
+];
+const APTS=[
+  {id:'a1',day:'22',month:'5月',week:'周四',hospital:'北京协和医院',dept:'风湿免疫科',doctor:'李明医生',time:'09:30',checks:['尿酸检测','肝肾功能','血常规'],left:5},
+  {id:'a2',day:'8', month:'6月',week:'周一',hospital:'北京协和医院',dept:'心内科',doctor:'张华医生',time:'14:00',checks:['血压监测','心电图','血脂四项'],left:22},
+];
+const MED_EMOJI={m1:'💊',m2:'🔵',m3:'🩷',m4:'💛'};
+
+/* ══════════════════════════════════════════════
+   HELPERS
+══════════════════════════════════════════════ */
+function cn(...a){return a.filter(Boolean).join(' ')}
+function Btn({children,onClick,disabled,lg,className='',style={}}){
+  return(
+    <button onClick={disabled?undefined:onClick} disabled={disabled}
+      className={cn('g-main text-white font-semibold rounded-2xl flex items-center justify-center gap-2 transition-all',
+        lg?'h-14 text-base w-full':'h-11 text-sm',disabled&&'opacity-50',className)}
+      style={{background:'linear-gradient(135deg,#a78bfa,#8e8fda)',...style}}
+      onMouseDown={e=>{if(!disabled)e.currentTarget.style.transform='scale(.96)'}}
+      onMouseUp={e=>e.currentTarget.style.transform=''}
+      onMouseLeave={e=>e.currentTarget.style.transform=''}
+    >{children}</button>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   STATUS BAR
+══════════════════════════════════════════════ */
+function StatusBar({white}){
+  const tc=white?'text-white':'text-gray-700';
+  return(
+    <div className={cn('flex items-end justify-between px-5',white?'':'bg-transparent')} style={{height:48,paddingBottom:6}}>
+      <span className={cn('text-sm font-semibold',tc)}>9:41</span>
+      <div className={cn('flex items-center gap-1.5',tc)}>
+        <svg width="16" height="11" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="4.5" width="3" height="7.5" rx="1"/><rect x="9" y="2" width="3" height="10" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg>
+        <span className="text-xs font-medium">5G</span>
+        <svg width="24" height="11" viewBox="0 0 25 12" fill="none"><rect x=".5" y=".5" width="21" height="11" rx="2.5" stroke="currentColor" strokeOpacity=".4"/><rect x="2" y="2" width="16" height="8" rx="1.5" fill="currentColor"/><path d="M23 4v4a2 2 0 000-4z" fill="currentColor" fillOpacity=".4"/></svg>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   TOAST
+══════════════════════════════════════════════ */
+function Toast({msg}){
+  if(!msg)return null;
+  return<div className="fixed top-14 left-1/2 -translate-x-1/2 z-[99] text-white text-sm px-5 py-2.5 rounded-full shadow-xl fi font-medium" style={{background:'linear-gradient(135deg,#a78bfa,#8e8fda)',whiteSpace:'nowrap'}}>{msg}</div>;
+}
+
+/* ══════════════════════════════════════════════
+   SHEET  (底部弹出)
+══════════════════════════════════════════════ */
+function Sheet({show,onClose,title,children,h='72vh'}){
+  if(!show)return null;
+  const tabH = window.__tabH || 60;
+  return(
+    <>
+      <div className="fixed inset-0 bg-black/30 z-40 backdrop-blur-sm" onClick={onClose}/>
+      {/* bottom = Tab 栏高度，Sheet 恰好显示在 Tab 栏上方 */}
+      <div className="fixed left-0 right-0 z-50 flex justify-center pointer-events-none"
+        style={{bottom: tabH}}>
+        <div className="w-full bg-white rounded-t-3xl flex flex-col su pointer-events-auto"
+          style={{maxHeight:h, maxWidth:430}}>
+          <div className="w-10 h-1 rounded-full mx-auto mt-3 mb-1 flex-shrink-0" style={{background:'#e5e0f0'}}/>
+          {title&&(
+            <div className="flex items-center justify-between px-5 py-3 border-b flex-shrink-0" style={{borderColor:'#f0eef8'}}>
+              <span className="font-bold text-base" style={{color:'#2d2d3a'}}>{title}</span>
+              <button onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center" style={{background:'#f3f0fa'}}><IClose s={15} stroke="#9b97b2"/></button>
+            </div>
+          )}
+          <div className="overflow-y-auto flex-1 px-5 py-4">{children}</div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   FULL MODAL
+══════════════════════════════════════════════ */
+function FullModal({show,onClose,children}){
+  if(!show)return null;
+  return<div className="fixed inset-0 z-50 bg-white flex flex-col su" style={{maxWidth:430,left:'50%',transform:'translateX(-50%)'}}>{children}</div>;
+}
+
+/* ══════════════════════════════════════════════
+   PURCHASE SHEET — 底部上弹全宽
+══════════════════════════════════════════════ */
+function PurchaseSheet({show,onClose,medName,onOk}){
+  const [st,setSt]=useState('idle');
+  useEffect(()=>{if(!show)setSt('idle');},[show]);
+  function order(){
+    setSt('loading');
+    setTimeout(()=>{setSt('done');setTimeout(()=>{onOk&&onOk();onClose();},900);},1500);
+  }
+  return(
+    <Sheet show={show} onClose={onClose} h="52vh">
+      <div className="flex items-center justify-between mb-4 -mt-1">
+        <div className="flex items-center gap-2">
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{background:'linear-gradient(135deg,#84fab0,#8fd3f4)'}}>⚡</div>
+          <div>
+            <div className="font-bold text-base" style={{color:'#2d2d3a'}}>极速买药送达</div>
+            <div className="text-xs" style={{color:'#9b97b2'}}>AI已为您匹配最优供给</div>
+          </div>
+        </div>
+        <button onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center" style={{background:'#f3f0fa'}}><IClose s={15} stroke="#9b97b2"/></button>
+      </div>
+      <div className="rounded-2xl p-4 mb-4" style={{background:'#f9f7ff'}}>
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <div className="font-semibold text-sm" style={{color:'#2d2d3a'}}>瑞澄大药房（望京店）</div>
+            <div className="text-xs mt-0.5" style={{color:'#9b97b2'}}>距您1.2km · 库存充足</div>
+          </div>
+          <span className="text-xs px-2 py-1 rounded-xl font-medium" style={{background:'#e8f9ee',color:'#34c759'}}>推荐</span>
+        </div>
+        <div className="flex justify-between items-end">
+          <div>
+            <div className="text-xl font-black" style={{color:'#2d2d3a'}}>¥45.00</div>
+            <div className="text-xs mt-0.5" style={{color:'#9b97b2'}}>{medName} · 30天用量</div>
+          </div>
+          <div className="text-right">
+            <div className="text-sm font-semibold" style={{color:'#8e8fda'}}>🛵 约30分钟送达</div>
+            <div className="text-xs" style={{color:'#9b97b2'}}>美团骑手接单</div>
+          </div>
+        </div>
+      </div>
+      <Btn lg onClick={order} disabled={st!=='idle'}>
+        {st==='done'?<><ICheck s={18}/>下单成功！</>:st==='loading'?<><ILoader s={18}/>正在下单…</>:'授权面部识别并一键下单'}
+      </Btn>
+      <p className="text-xs text-center mt-2.5" style={{color:'#c4bfda'}}>支持医保支付 · 正规药店 · 7天退换</p>
+    </Sheet>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   AI CHAT SHEET
+══════════════════════════════════════════════ */
+function AIChatSheet({show,onClose}){
+  const [input,setInput]=useState('');
+  return(
+    <Sheet show={show} onClose={onClose} title="AI 专属药师" h="76vh">
+      <div className="space-y-4 mb-3">
+        <div className="flex gap-3">
+          <div className="w-9 h-9 rounded-full flex-shrink-0 flex items-center justify-center text-white text-xs font-bold" style={{background:'linear-gradient(135deg,#a78bfa,#8e8fda)'}}>AI</div>
+          <div className="rounded-2xl rounded-tl-sm p-3 text-sm leading-relaxed flex-1" style={{background:'#f3f0fa',color:'#2d2d3a'}}>您好！有什么用药问题需要咨询？</div>
+        </div>
+        <div className="flex gap-3 justify-end">
+          <div className="rounded-2xl rounded-tr-sm p-3 text-sm text-white leading-relaxed" style={{background:'linear-gradient(135deg,#f4869a,#f9a8b8)',maxWidth:'75%'}}>我今晚有个应酬要喝酒，早上的降尿酸药还能吃吗？</div>
+          <div className="w-9 h-9 rounded-full flex-shrink-0 flex items-center justify-center text-lg" style={{background:'#f3f0fa'}}>👤</div>
+        </div>
+        <div className="flex gap-3">
+          <div className="w-9 h-9 rounded-full flex-shrink-0 flex items-center justify-center text-white text-xs font-bold" style={{background:'linear-gradient(135deg,#a78bfa,#8e8fda)'}}>AI</div>
+          <div className="rounded-2xl rounded-tl-sm p-3 border flex-1" style={{background:'#fff9f0',borderColor:'#ffd6a0',color:'#7a4a00'}}>
+            <p className="text-sm font-bold">⚠️ 绝对不可以。</p>
+            <p className="text-sm leading-relaxed mt-1">您正在服用非布司他，饮酒会急剧升高尿酸，极易诱发痛风急性发作。建议今晚推掉应酬或严格避免饮酒。</p>
+          </div>
+        </div>
+      </div>
+      <div className="flex gap-2 pt-3 border-t" style={{borderColor:'#f0eef8'}}>
+        <input value={input} onChange={e=>setInput(e.target.value)} placeholder="输入用药问题…" className="flex-1 rounded-2xl px-4 py-2.5 text-sm" style={{background:'#f3f0fa',color:'#2d2d3a'}}/>
+        <button className="w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0" style={{background:'linear-gradient(135deg,#a78bfa,#8e8fda)'}}><ISend className="text-white"/></button>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   PARSING MODAL — 底部上弹全宽 Sheet
+══════════════════════════════════════════════ */
+function ParsingModal({show,onClose,onConfirm}){
+  const [step,setStep]=useState(0);
+  const [done,setDone]=useState(false);
+  const [confirmed,setConfirmed]=useState(false);
+  const [exitWarn,setExitWarn]=useState(false);
+  useEffect(()=>{
+    if(!show){setStep(0);setDone(false);setConfirmed(false);return;}
+    const ts=[setTimeout(()=>setStep(1),800),setTimeout(()=>setStep(2),1600),setTimeout(()=>setStep(3),2400),setTimeout(()=>setDone(true),3000)];
+    return()=>ts.forEach(clearTimeout);
+  },[show]);
+  function close(){if(!done)setExitWarn(true);else onClose();}
+  function confirm(){setConfirmed(true);setTimeout(()=>{onConfirm();onClose();},700);}
+  const STEPS=[
+    {icon:<ISearch s={20} className="sp" style={{color:'#a78bfa'}}/>,label:'识别处方信息…'},
+    {icon:<IBrain s={20} style={{color:'#8e8fda'}}/>,label:'提取药品与用法…'},
+    {icon:<IClipboard s={20} style={{color:'#34c759'}}/>,label:'已生成用药建议'},
+  ];
+  return(
+    <>
+      <Sheet show={show} onClose={close} h="80vh">
+        {/* 自定义标题行 */}
+        <div className="flex items-center justify-between mb-4 -mt-1">
+          <div className="flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full" style={{background:done?'#34c759':'#a78bfa',boxShadow:done?'0 0 6px #34c75988':'0 0 6px #a78bfa88'}}/>
+            <span className="font-bold text-base" style={{color:'#2d2d3a'}}>AI 处方解析</span>
+            {!done&&<ILoader s={14} stroke="#a78bfa"/>}
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="flex items-center gap-1 text-xs px-2 py-1 rounded-full" style={{background:'#f3f0fa',color:'#8e8fda'}}><IShield/>隐私保护</span>
+            <button onClick={close} className="w-8 h-8 rounded-full flex items-center justify-center" style={{background:'#f3f0fa'}}><IClose s={15} stroke="#9b97b2"/></button>
+          </div>
+        </div>
+
+        {!done?(
+          <div className="space-y-2.5">
+            <p className="text-sm text-center mb-4" style={{color:'#9b97b2'}}>AI 正在解析您的处方…</p>
+            {STEPS.map((s,i)=>{
+              const idx=i+1,isDone=step>idx,isAct=step===idx;
+              return(
+                <div key={i} className="flex items-center gap-3 px-4 py-3 rounded-2xl transition-all" style={{
+                  background:isDone?'#f0fff4':isAct?'#f5f0ff':'#faf9ff',
+                  border:`1.5px solid ${isDone?'#b7f5c8':isAct?'#c4b5fd':'#ede9f8'}`
+                }}>
+                  <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center flex-shrink-0 cs">
+                    {isDone?<ICheck s={18} stroke="#34c759"/>:s.icon}
+                  </div>
+                  <span className="text-sm flex-1" style={{color:isDone?'#34c759':isAct?'#8e8fda':'#c4bfda',fontWeight:isAct?600:400}}>{s.label}</span>
+                  {isAct&&<ILoader s={14} stroke="#a78bfa"/>}
+                </div>
+              );
+            })}
+          </div>
+        ):(
+          <div className="space-y-4 fi">
+            <div className="rounded-2xl h-28 flex items-center justify-center relative" style={{background:'#f3f0fa'}}>
+              <div className="text-center"><IFile s={28} stroke="#c4bfda" className="mx-auto mb-1"/><span className="text-xs" style={{color:'#c4bfda'}}>处方图片</span></div>
+              <button className="absolute top-2 right-2 text-xs px-2 py-1.5 rounded-xl bg-white shadow-sm flex items-center gap-1" style={{color:'#8e8fda'}}><IRefresh/>重新上传</button>
+            </div>
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <span className="font-bold" style={{color:'#2d2d3a'}}>请确认以下药品</span>
+                <span className="text-xs" style={{color:'#9b97b2'}}>AI提取，请核对</span>
+              </div>
+              {[{name:'非布司他片',spec:'40mg/片',usage:'每日1次，早餐后服用'},{name:'苯溴马隆片',spec:'50mg/片',usage:'每日1次，早餐后服用'}].map((m,i)=>(
+                <div key={i} className="rounded-2xl p-4 flex items-start justify-between mb-2" style={{background:'#f9f7ff'}}>
+                  <div><div className="font-semibold text-sm" style={{color:'#2d2d3a'}}>{m.name}</div><div className="text-xs mt-0.5" style={{color:'#9b97b2'}}>{m.spec} · {m.usage}</div></div>
+                  <button className="text-xs flex items-center gap-1 flex-shrink-0 ml-3" style={{color:'#8e8fda'}}><IEdit/>修改</button>
+                </div>
+              ))}
+              <p className="text-xs px-3 py-2 rounded-xl" style={{background:'#fff8ed',color:'#d97706'}}>⚠️ 以上由 AI 提取，请仔细核对后确认</p>
+            </div>
+            <Btn lg onClick={confirm} disabled={confirmed} style={confirmed?{background:'linear-gradient(135deg,#34c759,#30d158)'}:{}}>
+              {confirmed?<><ICheck s={18}/>已加入用药计划</>:'确认并生成用药计划'}
+            </Btn>
+          </div>
+        )}
+      </Sheet>
+
+      {exitWarn&&(
+        <>
+          <div className="fixed inset-0 bg-black/40 z-[60]"/>
+          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white rounded-3xl p-6 z-[61] w-72 text-center cs">
+            <div className="font-bold mb-2" style={{color:'#2d2d3a'}}>解析进行中</div>
+            <p className="text-sm mb-5" style={{color:'#9b97b2'}}>退出将不保存解析结果</p>
+            <div className="flex gap-3">
+              <button onClick={()=>setExitWarn(false)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold" style={{background:'#f3f0fa',color:'#8e8fda'}}>继续</button>
+              <button onClick={()=>{setExitWarn(false);onClose();}} className="flex-1 py-2.5 rounded-xl text-sm font-semibold" style={{background:'#fff0f3',color:'#f4869a'}}>退出</button>
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   CONSULT MODAL — 底部上弹全宽 Sheet
+══════════════════════════════════════════════ */
+function ConsultModal({show,onClose,onSubmit}){
+  const [step,setStep]=useState(0);
+  const [uploaded,setUploaded]=useState(false);
+  const [analyzing,setAnalyzing]=useState(false);
+  const [aStep,setAStep]=useState(0);
+  const [symptom,setSymptom]=useState('');
+  const [submitting,setSubmitting]=useState(false);
+  const [done,setDone]=useState(false);
+  useEffect(()=>{
+    if(!show){setStep(0);setUploaded(false);setAnalyzing(false);setAStep(0);setDone(false);}
+  },[show]);
+  function upload(){
+    setUploaded(true);setAnalyzing(true);
+    let s=0;const iv=setInterval(()=>{s++;setAStep(s);if(s>=3){clearInterval(iv);setAnalyzing(false);}},900);
+  }
+  function submit(){
+    setSubmitting(true);
+    setTimeout(()=>{setSubmitting(false);setDone(true);setTimeout(()=>{onSubmit();onClose();},1100);},1500);
+  }
+  const STEP_LABELS=['上传报告','AI预问诊','提交复核'];
+  return(
+    <Sheet show={show} onClose={onClose} h="82vh">
+      {/* 标题行 */}
+      <div className="flex items-center justify-between mb-3 -mt-1">
+        <div className="flex items-center gap-2">
+          <div className="w-2 h-2 rounded-full" style={{background:done?'#34c759':analyzing?'#f59e0b':'#a78bfa',boxShadow:done?'0 0 6px #34c75988':analyzing?'0 0 6px #f59e0b88':'0 0 6px #a78bfa88'}}/>
+          <span className="font-bold text-base" style={{color:'#2d2d3a'}}>在线复诊开方</span>
+          {analyzing&&<ILoader s={14} stroke="#f59e0b"/>}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="flex items-center gap-1 text-xs px-2 py-1 rounded-full" style={{background:'#f3f0fa',color:'#8e8fda'}}><IShield/>隐私保护</span>
+          <button onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center" style={{background:'#f3f0fa'}}><IClose s={15} stroke="#9b97b2"/></button>
+        </div>
+      </div>
+
+      {/* 步骤指示条 */}
+      <div className="flex items-center gap-2 mb-4 pb-3 border-b" style={{borderColor:'#f0eef8'}}>
+        {STEP_LABELS.map((s,i)=>(
+          <React.Fragment key={i}>
+            <div className="flex items-center gap-1 flex-shrink-0">
+              <div className="w-5 h-5 rounded-full flex items-center justify-center text-white font-bold flex-shrink-0" style={{background:step>i?'#34c759':step===i?'linear-gradient(135deg,#a78bfa,#8e8fda)':'#d8d4eb',fontSize:10}}>{step>i?'✓':i+1}</div>
+              <span className="text-xs" style={{color:step===i?'#8e8fda':'#c4bfda',fontWeight:step===i?600:400}}>{s}</span>
+            </div>
+            {i<2&&<div className="flex-1 h-px" style={{background:'#ede9f8'}}/>}
+          </React.Fragment>
+        ))}
+      </div>
+
+      {/* Step 0 */}
+      {step===0&&(
+        <div className="space-y-3">
+          <div className="flex items-center gap-3 rounded-xl px-3 py-2" style={{background:'linear-gradient(135deg,#f5f0ff,#fdf4f8)'}}>
+            <span className="text-xs font-medium" style={{color:'#34c759'}}>✓ 平整放置，避免褶皱</span>
+            <span style={{color:'#d8d4eb'}}>·</span>
+            <span className="text-xs font-medium" style={{color:'#8e8fda'}}>✓ 完整拍摄，文字清晰</span>
+          </div>
+          {!uploaded?[
+            {icon:<ICamera s={18} stroke="#8e8fda"/>,label:'拍照上传报告',btn:'去拍照'},
+            {icon:<IImg s={18} stroke="#f4869a"/>,label:'从相册选择',btn:'去选择'},
+            {icon:<IFile s={18} stroke="#a78bfa"/>,label:'上传PDF文件',btn:'去上传'},
+          ].map((item,i)=>(
+            <div key={i} className="flex items-center gap-3 rounded-2xl p-3.5" style={{background:'#f9f7ff'}}>
+              <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-sm flex-shrink-0">{item.icon}</div>
+              <span className="flex-1 text-sm font-medium" style={{color:'#2d2d3a'}}>{item.label}</span>
+              <button onClick={upload} className="text-white text-xs px-4 py-2 rounded-lg font-medium flex-shrink-0" style={{background:'linear-gradient(135deg,#a78bfa,#8e8fda)'}}>{item.btn}</button>
+            </div>
+          )):(
+            <div>
+              <div className="rounded-2xl h-28 flex items-center justify-center relative mb-3" style={{background:'#f3f0fa'}}>
+                <div className="text-center"><IFile s={28} stroke="#c4bfda" className="mx-auto mb-1"/><span className="text-xs" style={{color:'#c4bfda'}}>检查报告</span></div>
+                <button onClick={()=>setUploaded(false)} className="absolute top-2 right-2 text-xs bg-white rounded-xl px-2 py-1 shadow-sm flex items-center gap-1" style={{color:'#8e8fda'}}><IRefresh/>重新上传</button>
+              </div>
+              <Btn lg onClick={()=>setStep(1)}>下一步：AI预问诊</Btn>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Step 1 */}
+      {step===1&&(analyzing?(
+        <div className="space-y-2.5">
+          {['识别报告','提取指标','生成预问诊摘要'].map((s,i)=>(
+            <div key={i} className="flex items-center gap-3 px-4 py-3 rounded-2xl border-2 transition-all" style={{borderColor:aStep>i?'#b7f5c8':aStep===i?'#c4b5fd':'#ede9f8',background:aStep>i?'#f0fff4':aStep===i?'#f5f0ff':'#faf9ff'}}>
+              <div className="w-8 h-8 bg-white rounded-xl flex items-center justify-center shadow-sm flex-shrink-0">
+                {aStep>i?<ICheck s={16} stroke="#34c759"/>:<ILoader s={16} stroke="#a78bfa"/>}
+              </div>
+              <span className="text-sm" style={{color:aStep>i?'#34c759':aStep===i?'#8e8fda':'#c4bfda'}}>{s}</span>
+            </div>
+          ))}
+        </div>
+      ):(
+        <div className="space-y-3 fi">
+          <div className="rounded-2xl p-4" style={{background:'linear-gradient(135deg,#f5f0ff,#fdf4f8)'}}>
+            <div className="flex items-center gap-2 mb-3"><IActivity s={14} stroke="#8e8fda"/><span className="font-bold text-sm" style={{color:'#2d2d3a'}}>AI 预问诊摘要</span></div>
+            {[{l:'尿酸',v:'520 μmol/L ↑',ok:false},{l:'肌酐',v:'98 μmol/L',ok:true},{l:'尿素氮',v:'5.8 mmol/L',ok:true}].map((r,i)=>(
+              <div key={i} className="flex justify-between bg-white rounded-xl px-3 py-2 mb-1">
+                <span className="text-xs" style={{color:'#9b97b2'}}>{r.l}</span>
+                <span className="text-xs font-semibold" style={{color:r.ok?'#2d2d3a':'#f4869a'}}>{r.v}</span>
+              </div>
+            ))}
+            <p className="text-xs mt-2" style={{color:'#f4869a'}}>⚠️ 尿酸偏高，建议加强降尿酸治疗</p>
+          </div>
+          <div>
+            <label className="text-sm font-medium mb-1.5 block" style={{color:'#2d2d3a'}}>补充症状描述（选填）</label>
+            <textarea value={symptom} onChange={e=>setSymptom(e.target.value)} placeholder="如：关节有些肿痛…" className="w-full rounded-2xl px-4 py-3 text-sm resize-none" style={{background:'#f9f7ff',minHeight:72,color:'#2d2d3a'}}/>
+          </div>
+          <Btn lg onClick={()=>setStep(2)}>下一步：提交复核</Btn>
+        </div>
+      ))}
+
+      {/* Step 2 */}
+      {step===2&&(
+        <div className="space-y-4 fi">
+          <div className="rounded-2xl p-4 space-y-3" style={{background:'#f9f7ff'}}>
+            <div className="text-sm font-semibold" style={{color:'#2d2d3a'}}>信息确认</div>
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{background:'#f3f0fa'}}><IFile s={20} stroke="#c4bfda"/></div>
+              <div><div className="text-sm font-medium" style={{color:'#2d2d3a'}}>检查报告</div><div className="text-xs" style={{color:'#9b97b2'}}>已上传</div></div>
+            </div>
+            <div className="h-px" style={{background:'#ede9f8'}}/>
+            <div className="text-xs" style={{color:'#9b97b2'}}>尿酸520↑ · 肌酐正常 · 尿素氮正常</div>
+            {symptom&&<div className="text-xs" style={{color:'#9b97b2'}}>症状：{symptom}</div>}
+          </div>
+          <Btn lg onClick={submit} disabled={submitting||done}>
+            {done?<><ICheck s={18}/>已提交，预计30分钟内回复</>:submitting?<><ILoader s={18}/>提交中…</>:'提交医生复核'}
+          </Btn>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   TAB: HOME
+══════════════════════════════════════════════ */
+function HomeTab({meds,setMeds,records,setRecords,elder}){
+  const [showAI,setShowAI]=useState(false);
+  const [showBuy,setShowBuy]=useState(false);
+  const [buyMed,setBuyMed]=useState(null);
+  const [toast,setToast]=useState('');
+  function msg(t){setToast(t);setTimeout(()=>setToast(''),2500);}
+  function take(id){setRecords(r=>r.map(x=>x.id===id?{...x,st:'taken',at:new Date().toLocaleTimeString('zh',{hour:'2-digit',minute:'2-digit'})}:x));msg('✅ 打卡成功！');}
+  function skip(id){setRecords(r=>r.map(x=>x.id===id?{...x,st:'skipped'}:x));msg('已跳过');}
+  function buy(m){setBuyMed(m);setShowBuy(true);}
+  function buyOk(){setMeds(m=>m.map(x=>x.id===buyMed?.id?{...x,remaining:x.remaining+30}:x));msg('🎉 下单成功！约30分钟送达');}
+
+  const taken=records.filter(r=>r.st==='taken').length;
+  const total=records.length;
+  const pct=Math.round(taken/Math.max(total,1)*100);
+  const urgent=meds.filter(m=>m.remaining<2);
+  const warn=meds.filter(m=>m.remaining>=2&&m.remaining<5);
+
+  return(
+    <div className="flex-1 overflow-y-auto pb-24">
+      {/* header band */}
+      <div className="px-4 pt-4 pb-5" style={{background:'linear-gradient(160deg,#fdf4f8 0%,#f0eeff 100%)'}}>
+        <div className="flex items-start justify-between mb-4">
+          <div>
+            <p className="text-xs mb-0.5" style={{color:'#9b97b2'}}>5月17日 周日</p>
+            <p className="font-semibold" style={{color:'#2d2d3a',fontSize:elder?'1.1rem':'0.9rem'}}>早上好，今天也要按时服药 💊</p>
+          </div>
+          <button onClick={()=>setShowAI(true)} className="flex flex-col items-center justify-center rounded-2xl gap-0.5 shadow-lg" style={{width:50,height:50,background:'linear-gradient(135deg,#a78bfa,#8e8fda)'}}>
+            <IMic s={17} className="text-white"/>
+            <span className="text-white" style={{fontSize:9}}>按住说话</span>
+          </button>
+        </div>
+        {/* progress card */}
+        <div className="bg-white rounded-2xl p-4 flex items-center gap-4 cs">
+          <div className="relative flex-shrink-0" style={{width:56,height:56}}>
+            <svg width="56" height="56" viewBox="0 0 56 56" style={{transform:'rotate(-90deg)'}}>
+              <circle cx="28" cy="28" r="23" fill="none" stroke="#f0eef8" strokeWidth="5"/>
+              <circle cx="28" cy="28" r="23" fill="none" stroke="url(#pg)" strokeWidth="5" strokeLinecap="round"
+                strokeDasharray={`${2*Math.PI*23}`} strokeDashoffset={`${2*Math.PI*23*(1-pct/100)}`}/>
+              <defs><linearGradient id="pg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stopColor="#a78bfa"/><stop offset="100%" stopColor="#f4869a"/></linearGradient></defs>
+            </svg>
+            <span className="absolute inset-0 flex items-center justify-center text-xs font-bold" style={{color:'#8e8fda'}}>{pct}%</span>
+          </div>
+          <div className="flex-1">
+            <div className="font-bold" style={{color:'#2d2d3a',fontSize:elder?'1.05rem':'0.9rem'}}>今日服药进度</div>
+            <div className="mt-0.5 text-xs" style={{color:'#9b97b2'}}>已服 <b style={{color:'#a78bfa'}}>{taken}</b> / 共 {total} 次</div>
+            <div className="mt-2 h-1.5 rounded-full overflow-hidden" style={{background:'#f0eef8'}}>
+              <div className="h-full rounded-full transition-all" style={{width:`${pct}%`,background:'linear-gradient(90deg,#a78bfa,#f4869a)'}}/>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+      {/* timeline */}
+      <div className="px-4 mt-4 space-y-6">
+        {ANCHORS.map(anc=>{
+          const aMeds=meds.filter(m=>m.anchor===anc.key);
+          if(!aMeds.length)return null;
+          return(
+            <div key={anc.key}>
+              {/* anchor label */}
+              <div className="flex items-center gap-2 mb-3">
+                <span style={{fontSize:18}}>{anc.icon}</span>
+                <span className="font-bold" style={{color:'#2d2d3a',fontSize:elder?'1.05rem':'0.9rem'}}>{anc.label}</span>
+                <span className="text-xs px-2 py-0.5 rounded-full" style={{background:'#f0eef8',color:'#9b97b2'}}>{anc.time}</span>
+                <div className="flex-1 h-px" style={{background:'linear-gradient(90deg,#ede9f8,transparent)'}}/>
+              </div>
+              {/* urgent inline */}
+              {aMeds.some(m=>m.remaining<2)&&(
+                <div className="flex items-center gap-3 rounded-2xl px-4 py-3 mb-3 border" style={{background:'linear-gradient(135deg,#f0fff4,#e8fff0)',borderColor:'#b7f5c8'}}>
+                  <IZap s={18} stroke="#34c759"/>
+                  <div className="flex-1"><div className="text-sm font-semibold" style={{color:'#22863a'}}>{aMeds.find(m=>m.remaining<2)?.name} 库存告急</div><div className="text-xs" style={{color:'#34c759'}}>预计30分钟送达 · 瑞澄大药房</div></div>
+                  <button onClick={()=>buy(aMeds.find(m=>m.remaining<2))} className="text-xs text-white px-4 py-2 rounded-lg font-semibold" style={{background:'linear-gradient(135deg,#34c759,#30d158)'}}>立即下单</button>
+                </div>
+              )}
+              {/* med cards — 横向长方形，缩小倒角，无emoji */}
+              <div className="space-y-2">
+                {aMeds.map(med=>{
+                  const rec=records.find(r=>r.id===med.id);
+                  const st=rec?.st||'pending';
+                  // 按时间锚点分配渐变：早餐=黄橙，午餐=珊瑚红蓝，睡前=蓝紫，均低饱和
+                  const anchorGrad={
+                    morning:'linear-gradient(135deg,#f5c97a,#f0a875)',
+                    noon:   'linear-gradient(135deg,#f0907a,#9ba8e8)',
+                    night:  'linear-gradient(135deg,#8ea8e8,#b49de0)',
+                  };
+                  const cardBg=anchorGrad[med.anchor]||anchorGrad.morning;
+                  return(
+                    <div key={med.id} className="flex items-center gap-4 rounded-2xl px-4 py-3 overflow-hidden" style={{opacity:st==='taken'?.6:1,boxShadow:st==='taken'?'none':'0 4px 16px rgba(167,139,250,.15)',background:cardBg}}>
+                      {/* left: info */}
+                      <div className="flex-1 min-w-0">
+                        <div className="font-bold text-white leading-tight" style={{fontSize:elder?'1rem':'0.875rem'}}>{med.name}</div>
+                        <div className="text-white/80 text-xs mt-0.5">{med.dosage}</div>
+                        <div className="text-white/65 text-xs mt-1 leading-snug">{med.tip}</div>
+                        {st==='taken'&&rec?.at&&<div className="text-white/70 text-xs mt-1">✓ {rec.at} 已服用</div>}
+                      </div>
+                      {/* right: action — 圆角长方形，与全局按钮一致 */}
+                      <div className="flex-shrink-0 flex flex-col items-end gap-2">
+                        {st==='taken'?(
+                          <div className="h-8 rounded-lg bg-white/30 flex items-center justify-center gap-1" style={{minWidth:72,paddingLeft:10,paddingRight:10}}>
+                            <ICheck s={13} stroke="white"/>
+                            <span className="text-white text-xs font-semibold">已服用</span>
+                          </div>
+                        ):st==='skipped'?(
+                          <div className="h-8 rounded-lg bg-white/20 flex items-center justify-center gap-1" style={{minWidth:72,paddingLeft:10,paddingRight:10}}>
+                            <IClose s={12} stroke="white"/>
+                            <span className="text-white/80 text-xs">已跳过</span>
+                          </div>
+                        ):(
+                          <div className="flex flex-col gap-1.5">
+                            <button
+                              onClick={()=>take(med.id)}
+                              className="h-8 rounded-lg bg-white flex items-center justify-center gap-1"
+                              style={{boxShadow:'0 2px 8px rgba(0,0,0,.12)',minWidth:72,paddingLeft:10,paddingRight:10}}
+                              onMouseDown={e=>e.currentTarget.style.transform='scale(.95)'}
+                              onMouseUp={e=>e.currentTarget.style.transform=''}
+                              onMouseLeave={e=>e.currentTarget.style.transform=''}
+                            >
+                              <ICheck s={13} stroke={med.anchor==='morning'?'#e8963a':med.anchor==='noon'?'#d06070':'#7080cc'}/>
+                              <span className="text-xs font-bold" style={{color:med.anchor==='morning'?'#e8963a':med.anchor==='noon'?'#d06070':'#7080cc'}}>打卡</span>
+                            </button>
+                            <button
+                              onClick={()=>{skip(med.id);msg('⏰ 已延迟30分钟');}}
+                              className="h-8 rounded-lg flex items-center justify-center text-xs font-medium"
+                              style={{background:'rgba(255,255,255,.22)',color:'rgba(255,255,255,.9)',minWidth:72,paddingLeft:10,paddingRight:10}}
+                            >延迟</button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <Toast msg={toast}/>
+      <AIChatSheet show={showAI} onClose={()=>setShowAI(false)}/>
+      <PurchaseSheet show={showBuy} onClose={()=>setShowBuy(false)} medName={buyMed?.name} onOk={buyOk}/>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   TAB: SCAN
+══════════════════════════════════════════════ */
+function ScanTab({onConfirm}){
+  const [show,setShow]=useState(false);
+  return(
+    <div className="flex-1 overflow-y-auto pb-24 px-4 pt-4 space-y-4">
+      {/* 仅文字提示，无卡片包裹 */}
+      <div className="flex items-center gap-3 px-1">
+        <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{background:'linear-gradient(135deg,#a78bfa,#8e8fda)'}}><ICamera s={16} className="text-white"/></div>
+        <span className="font-bold" style={{color:'#2d2d3a'}}>拍照识药 / 智能录入处方</span>
+      </div>
+      <div className="flex items-center gap-3 px-1">
+        <span className="text-xs font-medium" style={{color:'#34c759'}}>✓ 平整放置，避免褶皱</span>
+        <span className="text-xs" style={{color:'#d8d4eb'}}>·</span>
+        <span className="text-xs font-medium" style={{color:'#8e8fda'}}>✓ 完整拍摄，文字清晰</span>
+      </div>
+      <div className="bg-white rounded-3xl p-5 cs">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{background:'linear-gradient(135deg,#f4869a,#f9a8b8)'}}><IBrain s={16} className="text-white"/></div>
+            <span className="font-bold" style={{color:'#2d2d3a'}}>AI 智能解读处方</span>
+          </div>
+          <span className="flex items-center gap-1 text-xs px-2 py-1 rounded-full" style={{background:'#f3f0fa',color:'#8e8fda'}}><IShield/>隐私保护</span>
+        </div>
+        <div className="space-y-3">
+          {[
+            {icon:<ICamera s={18} stroke="#8e8fda"/>,label:'拍照',sub:'实时拍摄处方',btn:'去拍照',bc:'linear-gradient(135deg,#8e8fda,#a78bfa)'},
+            {icon:<IImg s={18} stroke="#f4869a"/>,label:'上传照片',sub:'从相册选取',btn:'去上传',bc:'linear-gradient(135deg,#f4869a,#f9a8b8)'},
+            {icon:<IFile s={18} stroke="#a78bfa"/>,label:'上传PDF',sub:'支持多页',btn:'去上传',bc:'linear-gradient(135deg,#a78bfa,#c4b5fd)'},
+          ].map((item,i)=>(
+            <div key={i} className="flex items-center gap-3 rounded-2xl p-3.5" style={{background:'#faf9ff'}}>
+              <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center cs">{item.icon}</div>
+              <div className="flex-1"><div className="text-sm font-semibold" style={{color:'#2d2d3a'}}>{item.label}</div><div className="text-xs" style={{color:'#9b97b2'}}>{item.sub}</div></div>
+              <button onClick={()=>setShow(true)} className="text-white text-xs px-4 py-2 rounded-lg font-medium flex-shrink-0" style={{background:item.bc}}>{item.btn}</button>
+            </div>
+          ))}
+        </div>
+      </div>
+      <ParsingModal show={show} onClose={()=>setShow(false)} onConfirm={()=>{setShow(false);onConfirm();}}/>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   TAB: PLAN
+══════════════════════════════════════════════ */
+function PlanTab({meds,setMeds,consultStatus,setConsultStatus,elder}){
+  const [showBuy,setShowBuy]=useState(false);
+  const [buyMed,setBuyMed]=useState(null);
+  const [showConsult,setShowConsult]=useState(false);
+  const [toast,setToast]=useState('');
+  function msg(t){setToast(t);setTimeout(()=>setToast(''),2500);}
+  const adh=Math.round(meds.reduce((s,m)=>s+(6/7),0)/meds.length*100);
+
+  return(
+    <div className="flex-1 overflow-y-auto pb-24 px-4 pt-4 space-y-4">
+      {/* header */}
+      <div className="flex items-end justify-between">
+        <div>
+          <h1 className="font-black" style={{color:'#2d2d3a',fontSize:elder?'1.4rem':'1.25rem'}}>我的用药计划</h1>
+          <p className="text-sm mt-0.5" style={{color:'#9b97b2'}}>本周依从率 <span className="font-bold" style={{color:'#a78bfa'}}>{adh}%</span></p>
+        </div>
+        <div className="relative flex-shrink-0" style={{width:62,height:62}}>
+          <svg width="62" height="62" viewBox="0 0 64 64" style={{transform:'rotate(-90deg)'}}>
+            <circle cx="32" cy="32" r="26" fill="none" stroke="#f0eef8" strokeWidth="5"/>
+            <circle cx="32" cy="32" r="26" fill="none" stroke="url(#pp)" strokeWidth="5" strokeLinecap="round"
+              strokeDasharray={`${2*Math.PI*26}`} strokeDashoffset={`${2*Math.PI*26*(1-adh/100)}`}/>
+            <defs><linearGradient id="pp" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stopColor="#a78bfa"/><stop offset="100%" stopColor="#f4869a"/></linearGradient></defs>
+          </svg>
+          <span className="absolute inset-0 flex items-center justify-center text-sm font-black" style={{color:'#8e8fda'}}>{adh}%</span>
+        </div>
+      </div>
+
+      {consultStatus==='submitted'&&(
+        <div className="rounded-2xl p-4 flex items-center gap-3 border" style={{background:'#f5f0ff',borderColor:'#d8b4fe'}}>
+          <ILoader s={18} stroke="#a78bfa"/>
+          <div><div className="text-sm font-semibold" style={{color:'#6d28d9'}}>复诊申请处理中…</div><div className="text-xs" style={{color:'#9b97b2'}}>预计30分钟内医生回复</div></div>
+        </div>
+      )}
+
+      {/* inventory — 按剩余天数升序排列，最紧急的排最前且颜色饱和度最高 */}
+      <div>
+        <div className="flex items-center gap-2 mb-3">
+          <IPackage s={15} stroke="#8e8fda"/>
+          <span className="font-bold" style={{color:'#2d2d3a',fontSize:elder?'1.05rem':'0.95rem'}}>用药库存</span>
+        </div>
+        <div className="space-y-2.5">
+          {[...meds].sort((a,b)=>a.remaining-b.remaining).map((m,idx,arr)=>{
+            const pct=Math.min(m.remaining/30*100,100);
+            // 根据排名计算饱和度：越靠前越高对比
+            const rank=idx; // 0=最紧急
+            const total=arr.length;
+            // 基础色桶
+            const pillColors={m1:'#f4869a',m2:'#8e8fda',m3:'#f78ca2',m4:'#a78bfa'};
+            const pillAccent={m1:'#fde8ec',m2:'#eaeaf8',m3:'#fde4e8',m4:'#ede8fd'};
+            // 紧急程度分级：<2天=红色警告，<5天=橙黄，其余按原色逐渐淡化
+            let clr, barBg, cardBg, cardBorder, badgeBg, textClr;
+            if(m.remaining<2){
+              clr='#e53e5a'; barBg='linear-gradient(90deg,#e53e5a,#f4869a)';
+              cardBg='linear-gradient(135deg,#fff0f3,#ffe4ea)'; cardBorder='#f4869a';
+              badgeBg='#fff0f3'; textClr='#c42040';
+            } else if(m.remaining<5){
+              clr='#d97706'; barBg='linear-gradient(90deg,#f59e0b,#fbbf24)';
+              cardBg='linear-gradient(135deg,#fffbf0,#fff3d6)'; cardBorder='#fbbf24';
+              badgeBg='#fffbf0'; textClr='#92600a';
+            } else {
+              // 按排名做透明度递减：排名越靠后颜色越淡
+              const opacity = Math.max(0.35, 1 - rank * 0.18);
+              clr=pillColors[m.id]||'#a78bfa';
+              barBg=`linear-gradient(90deg,${clr},${pillAccent[m.id]||'#c4b5fd'})`;
+              cardBg='#fff'; cardBorder='transparent';
+              badgeBg=pillAccent[m.id]||'#ede8fd'; textClr=clr;
+            }
+            const isUrgent=m.remaining<2, isWarn=m.remaining<5&&m.remaining>=2;
+            return(
+              <div key={m.id} className="rounded-2xl p-4 flex items-center gap-3"
+                style={{background:cardBg,border:`1.5px solid ${cardBorder}`,
+                  boxShadow: isUrgent?'0 4px 20px rgba(229,62,90,.18)':isWarn?'0 4px 16px rgba(249,158,11,.12)':'0 2px 12px rgba(167,139,250,.1)'}}>
+                {/* 药丸图标 — 紧急时更鲜艳 */}
+                <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
+                  style={{background: isUrgent?'linear-gradient(135deg,#fde8ec,#ffc5d0)':isWarn?'linear-gradient(135deg,#fff3d6,#ffe5a0)':pillAccent[m.id]||'#ede8fd',
+                    boxShadow: isUrgent?'0 3px 10px rgba(229,62,90,.2)':isWarn?'0 3px 10px rgba(249,158,11,.15)':'none'}}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                    <ellipse cx="12" cy="12" rx="9" ry="5.5" transform="rotate(-35 12 12)" fill={isUrgent?'#e53e5a':isWarn?'#f59e0b':pillColors[m.id]||'#a78bfa'}/>
+                    <ellipse cx="12" cy="12" rx="9" ry="5.5" transform="rotate(-35 12 12)" fill="white" fillOpacity=".28" clipPath={`url(#lh${m.id})`}/>
+                    <defs><clipPath id={`lh${m.id}`}><rect x="0" y="0" width="12" height="24"/></clipPath></defs>
+                  </svg>
+                </div>
+                {/* info + bar */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span style={{color:isUrgent?'#c42040':isWarn?'#92600a':'#2d2d3a',fontWeight:isUrgent||isWarn?700:600,fontSize:elder?'0.95rem':'0.83rem'}}>{m.name}</span>
+                    <div className="flex items-center gap-1.5 flex-shrink-0 ml-2">
+                      <span className="text-xs font-bold" style={{color:clr}}>剩 {m.remaining} 天</span>
+                      {(isUrgent||isWarn)&&<span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full" style={{background:isUrgent?'#e53e5a':isWarn?'#f59e0b':'transparent',color:'white'}}>{isUrgent?'告急':'预警'}</span>}
+                    </div>
+                  </div>
+                  <div className="w-full rounded-full h-2 overflow-hidden" style={{background:isUrgent?'#ffd6de':isWarn?'#ffe5a0':'#f0eef8'}}>
+                    <div className="h-2 rounded-full transition-all" style={{width:`${pct}%`,background:barBg}}/>
+                  </div>
+                  <div className="flex items-center justify-between mt-1.5">
+                    <span className="text-xs" style={{color:isUrgent?'#f4869a':isWarn?'#d97706':'#c4bfda'}}>{m.dosage} · {m.anchorLabel}</span>
+                    {(isUrgent||isWarn)&&<button onClick={()=>{setBuyMed(m);setShowBuy(true);}} className="text-xs font-semibold flex-shrink-0 ml-2 px-2.5 py-1 rounded-xl" style={{color:'white',background:isUrgent?'linear-gradient(135deg,#e53e5a,#f4869a)':'linear-gradient(135deg,#f59e0b,#fbbf24)'}}>立即续方</button>}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* appointments */}
+      <div>
+        <div className="flex items-center justify-between mb-3"><span className="font-bold" style={{color:'#2d2d3a',fontSize:elder?'1.05rem':'0.9rem'}}>下一次复诊</span></div>
+        <div className="space-y-3">
+          {APTS.map(apt=>(
+            <div key={apt.id} className={`bg-white rounded-3xl p-4 flex items-start gap-4 cs${apt.left<=3?' border-2':''}`} style={apt.left<=3?{borderColor:'#f4869a'}:{}}>
+              <div className="text-center flex-shrink-0 rounded-2xl p-2 w-16" style={{background:'linear-gradient(135deg,#f5f0ff,#fdf4f8)'}}>
+                <div className="text-2xl font-black" style={{color:'#8e8fda'}}>{apt.day}</div>
+                <div className="text-xs" style={{color:'#9b97b2'}}>{apt.month}</div>
+                <div className="text-xs" style={{color:'#c4bfda'}}>{apt.week}</div>
+              </div>
+              <div className="flex-1">
+                <div className="font-semibold text-sm" style={{color:'#2d2d3a'}}>{apt.hospital}</div>
+                <div className="text-xs mt-0.5" style={{color:'#9b97b2'}}>{apt.dept} · {apt.doctor} · {apt.time}</div>
+                <div className="flex flex-wrap gap-1 mt-2">{apt.checks.map((c,i)=><span key={i} className="text-[10px] px-2 py-0.5 rounded-full" style={{background:'#f0eef8',color:'#8e8fda'}}>{c}</span>)}</div>
+                <div className="flex items-center gap-2 mt-3">
+                  <span className="text-xs font-semibold" style={{color:apt.left<=3?'#f4869a':'#9b97b2'}}>还有{apt.left}天</span>
+                  <button onClick={()=>msg('✅ 已添加到系统日历')} className="text-xs px-2 py-1 rounded-lg flex items-center gap-1" style={{background:'#f0eef8',color:'#8e8fda'}}><ICal/>添加日历</button>
+                  {apt.left<=3&&<button className="text-xs text-white px-2 py-1 rounded-lg" style={{background:'linear-gradient(135deg,#f4869a,#f9a8b8)'}}>去挂号</button>}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* online consult */}
+      <div>
+        <div className="mb-3 font-bold" style={{color:'#2d2d3a',fontSize:elder?'1.05rem':'0.9rem'}}>在线复诊</div>
+        <div className="bg-white rounded-3xl p-4 flex items-center gap-3 cs cursor-pointer" onClick={()=>setShowConsult(true)}>
+          <div className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0" style={{background:'linear-gradient(135deg,#f4869a,#f9a8b8)'}}><IHeart s={18} className="text-white"/></div>
+          <div className="flex-1"><div className="font-semibold text-sm" style={{color:'#2d2d3a'}}>复诊开方</div><div className="text-xs mt-0.5" style={{color:'#9b97b2'}}>上传检查报告，医生在线复核续方</div></div>
+          <IChevR s={16} stroke="#c4bfda"/>
+        </div>
+      </div>
+
+      <Toast msg={toast}/>
+      <ConsultModal show={showConsult} onClose={()=>setShowConsult(false)} onSubmit={()=>setConsultStatus('submitted')}/>
+      <PurchaseSheet show={showBuy} onClose={()=>setShowBuy(false)} medName={buyMed?.name} onOk={()=>setMeds(m=>m.map(x=>x.id===buyMed?.id?{...x,remaining:x.remaining+30}:x))}/>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   TAB: PROFILE
+══════════════════════════════════════════════ */
+function ProfileTab({elder,setElder}){
+  const [toast,setToast]=useState('');
+  function msg(t){setToast(t);setTimeout(()=>setToast(''),2500);}
+  function toggleElder(v){setElder(v);try{localStorage.setItem('em',v?'1':'')}catch(e){}msg(v?'已开启长辈模式':'已关闭长辈模式');}
+
+  /* 复用：长辈模式toggle开关组件 */
+  const ElderToggle = () => (
+    <div className="flex items-center gap-2">
+      <span className="text-xs font-medium" style={{color:'#9b97b2'}}>长辈模式</span>
+      <button onClick={()=>toggleElder(!elder)}
+        className="rounded-full relative flex-shrink-0"
+        style={{width:44,height:26,background:elder?'linear-gradient(135deg,#a78bfa,#8e8fda)':'#e5e0f0',transition:'background .25s'}}>
+        <div className="bg-white rounded-full absolute shadow-sm" style={{width:19,height:19,left:elder?'21px':'4px',top:'3.5px',transition:'left .25s',boxShadow:'0 1px 4px rgba(0,0,0,.18)'}}/>
+      </button>
+    </div>
+  );
+
+  /* 家庭成员用药档案（Mock数据） */
+  const FAMILY_MEDS=[
+    {id:'f1',name:'王老伴',rel:'配偶',avatar:'👨',adh:88,taken:6,total:7,meds:['苯磺酸氨氯地平','阿司匹林'],lastTaken:'今日 07:42'},
+    {id:'f2',name:'王明',rel:'儿子',avatar:'👨‍💼',adh:95,taken:7,total:7,meds:['二甲双胍'],lastTaken:'今日 08:10'},
+  ];
+
+  /* ── 长辈模式专属大字布局 ── */
+  if(elder){
+    return(
+      <div className="flex-1 overflow-y-auto pb-24 px-4 pt-6">
+        {/* 标题行 + 开关 */}
+        <div className="flex items-center justify-between mb-5">
+          <div className="text-xl font-black" style={{color:'#2d2d3a'}}>我的</div>
+          <ElderToggle/>
+        </div>
+        {/* 大号用户卡 */}
+        <div className="rounded-3xl p-6 mb-5 flex flex-col items-center text-center cs" style={{background:'linear-gradient(135deg,#fdf4f8,#f0eeff)'}}>
+          <div className="w-24 h-24 rounded-full flex items-center justify-center text-5xl mb-3" style={{background:'linear-gradient(135deg,#a78bfa,#f4869a)'}}>👩</div>
+          <div className="font-black" style={{color:'#2d2d3a',fontSize:'1.5rem'}}>王阿姨</div>
+          <div className="mt-1" style={{color:'#9b97b2',fontSize:'1rem'}}>痛风 · 高血压 · 高血脂</div>
+          <div className="flex gap-3 mt-3">
+            <span className="px-3 py-1 rounded-full" style={{background:'#f0eef8',color:'#8e8fda',fontSize:'0.9rem'}}>服药28天 🔥</span>
+            <span className="px-3 py-1 rounded-full" style={{background:'#e8f9ee',color:'#34c759',fontSize:'0.9rem'}}>依从率92% ✓</span>
+          </div>
+        </div>
+        {/* 大按钮功能区 */}
+        <div className="grid grid-cols-2 gap-3 mb-4">
+          {[
+            {icon:'🔔',label:'提醒设置',color:'linear-gradient(135deg,#a78bfa,#8e8fda)'},
+            {icon:'🔒',label:'隐私设置',color:'linear-gradient(135deg,#f4869a,#f9a8b8)'},
+            {icon:'📞',label:'联系客服',color:'linear-gradient(135deg,#34c759,#30d158)'},
+            {icon:'❓',label:'使用帮助',color:'linear-gradient(135deg,#f59e0b,#fbbf24)'},
+          ].map((x,i)=>(
+            <button key={i} className="rounded-3xl p-5 flex flex-col items-center gap-2 cs text-white" style={{background:x.color}}>
+              <span style={{fontSize:'2rem'}}>{x.icon}</span>
+              <span style={{fontSize:'1rem',fontWeight:700}}>{x.label}</span>
+            </button>
+          ))}
+        </div>
+        <Toast msg={toast}/>
+      </div>
+    );
+  }
+
+  /* ── 普通模式 ── */
+  return(
+    <div className="flex-1 overflow-y-auto pb-24 px-4 pt-4 space-y-4">
+      {/* 标题行 + 开关 */}
+      <div className="flex items-center justify-between">
+        <div className="text-xl font-black" style={{color:'#2d2d3a'}}>我的</div>
+        <ElderToggle/>
+      </div>
+
+      {/* 用户卡 */}
+      <div className="rounded-3xl p-5 flex items-center gap-4 cs" style={{background:'linear-gradient(135deg,#fdf4f8,#f0eeff)'}}>
+        <div className="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl" style={{background:'linear-gradient(135deg,#a78bfa,#f4869a)'}}>👩</div>
+        <div>
+          <div className="font-bold text-base" style={{color:'#2d2d3a'}}>王阿姨</div>
+          <div className="text-xs mt-0.5" style={{color:'#9b97b2'}}>痛风 · 高血压 · 高血脂</div>
+          <div className="flex gap-1.5 mt-2">
+            <span className="text-[10px] px-2 py-0.5 rounded-full" style={{background:'#f0eef8',color:'#8e8fda'}}>服药28天</span>
+            <span className="text-[10px] px-2 py-0.5 rounded-full" style={{background:'#e8f9ee',color:'#34c759'}}>依从率92%</span>
+          </div>
+        </div>
+      </div>
+
+      {/* 家庭成员用药档案 */}
+      <div>
+        <div className="flex items-center justify-between mb-3">
+          <span className="font-bold" style={{color:'#2d2d3a'}}>家庭用药档案</span>
+          <span className="text-xs" style={{color:'#9b97b2'}}>{FAMILY_MEDS.length}位成员</span>
+        </div>
+        <div className="space-y-3">
+          {FAMILY_MEDS.map(f=>(
+            <div key={f.id} className="bg-white rounded-2xl p-4 cs">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-10 h-10 rounded-full flex items-center justify-center text-xl flex-shrink-0" style={{background:'linear-gradient(135deg,#f5f0ff,#fdf4f8)'}}>{f.avatar}</div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-sm" style={{color:'#2d2d3a'}}>{f.name}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full" style={{background:'#f0eef8',color:'#8e8fda'}}>{f.rel}</span>
+                  </div>
+                  <div className="text-xs mt-0.5" style={{color:'#9b97b2'}}>上次服药：{f.lastTaken}</div>
+                </div>
+                <div className="text-right flex-shrink-0">
+                  <div className="text-sm font-black" style={{color:f.adh>=90?'#34c759':'#f59e0b'}}>{f.adh}%</div>
+                  <div className="text-[10px]" style={{color:'#c4bfda'}}>依从率</div>
+                </div>
+              </div>
+              {/* 今日进度条 */}
+              <div className="flex items-center gap-2 mb-2">
+                <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{background:'#f0eef8'}}>
+                  <div className="h-full rounded-full" style={{width:`${f.taken/f.total*100}%`,background:'linear-gradient(90deg,#a78bfa,#f4869a)'}}/>
+                </div>
+                <span className="text-xs flex-shrink-0" style={{color:'#9b97b2'}}>今日 {f.taken}/{f.total}</span>
+              </div>
+              {/* 用药标签 */}
+              <div className="flex gap-1.5 flex-wrap">
+                {f.meds.map((m,i)=>(
+                  <span key={i} className="text-[10px] px-2 py-0.5 rounded-full" style={{background:'#f9f7ff',color:'#8e8fda'}}>{m}</span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 设置项 */}
+      <div className="bg-white rounded-3xl p-5 cs space-y-4">
+        {[
+          {icon:'🔔',l:'提醒设置',s:'服药提醒、漏服通知'},
+          {icon:'🔒',l:'隐私设置',s:'数据加密保护'},
+          {icon:'📞',l:'联系客服',s:'7×24小时在线'},
+        ].map((x,i)=>(
+          <div key={i} className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg flex-shrink-0" style={{background:'#f9f7ff'}}>{x.icon}</div>
+            <div className="flex-1"><div className="text-sm font-medium" style={{color:'#2d2d3a'}}>{x.l}</div><div className="text-xs" style={{color:'#9b97b2'}}>{x.s}</div></div>
+            <IChevR s={15} stroke="#c4bfda"/>
+          </div>
+        ))}
+      </div>
+
+      <Toast msg={toast}/>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   BOTTOM NAV
+══════════════════════════════════════════════ */
+function BottomNav({tab,setTab,elder}){
+  const tabs=[
+    {k:'home',Icon:IHome,l:'今日药箱'},
+    {k:'scan',Icon:IScan,l:'上传处方'},
+    {k:'plan',Icon:IBook,l:'用药计划'},
+    {k:'me',  Icon:IUser,l:'我的'},
+  ];
+  const h=elder?80:60;
+  return(
+    <div className="fixed bottom-0 left-0 right-0 flex z-30" style={{height:h,background:'rgba(255,255,255,.92)',backdropFilter:'blur(16px)',borderTop:'1px solid #f0eef8',maxWidth:430,left:'50%',transform:'translateX(-50%)'}}>
+      {tabs.map(({k,Icon,l})=>{
+        const active=tab===k;
+        const grad='linear-gradient(135deg,#a78bfa,#f4869a)';
+        return(
+          <button key={k} onClick={()=>setTab(k)} className="flex-1 flex flex-col items-center justify-center gap-0.5" style={{transition:'opacity .15s'}}>
+            <div style={active?{background:grad,WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent',transform:'scale(1.1)',transition:'transform .15s'}:{color:'#c4bfda',transition:'transform .15s'}}>
+              <Icon s={elder?26:22}/>
+            </div>
+            <span style={{fontSize:elder?'0.75rem':'0.625rem',fontWeight:active?700:400,color:active?'#a78bfa':'#c4bfda'}}>{l}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   APP
+══════════════════════════════════════════════ */
+function App(){
+  const [tab,setTab]=useState('home');
+  const [meds,setMeds]=useState(MEDS);
+  const [records,setRecords]=useState(MEDS.map(m=>({id:m.id,st:'pending',at:null})));
+  const [elder,setElder]=useState(()=>{try{return!!localStorage.getItem('em')}catch(e){return false;}});
+  // 同步到全局，供 Sheet 等无 elder prop 的组件读取
+  useEffect(()=>{ window.__tabH = elder ? 80 : 60; }, [elder]);
+  window.__tabH = elder ? 80 : 60; // 初始同步
+  const [consultStatus,setConsultStatus]=useState('idle');
+
+  return(
+    <div className={cn('h-screen flex flex-col overflow-hidden mx-auto',elder&&'elder-root')} style={{maxWidth:430,background:'var(--bg)'}}>
+      {/* global header */}
+      <div style={{background:'linear-gradient(160deg,#fdf4f8 0%,#f0eeff 100%)',flexShrink:0}}>
+        <StatusBar/>
+        <div className="px-5 pb-3 pt-0 flex items-center justify-between">
+          <span className="font-black" style={{fontSize:elder?'1.1rem':'1rem',background:'linear-gradient(135deg,#8e8fda,#f4869a)',WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent'}}>慢病用药小管家</span>
+        </div>
+      </div>
+
+      <div key={tab} className="flex-1 overflow-hidden flex flex-col fi" style={{background:'var(--bg)'}}>
+        {tab==='home'&&<HomeTab meds={meds} setMeds={setMeds} records={records} setRecords={setRecords} elder={elder}/>}
+        {tab==='scan'&&<ScanTab onConfirm={()=>setTab('plan')}/>}
+        {tab==='plan'&&<PlanTab meds={meds} setMeds={setMeds} consultStatus={consultStatus} setConsultStatus={setConsultStatus} elder={elder}/>}
+        {tab==='me'&&<ProfileTab elder={elder} setElder={setElder}/>}
+      </div>
+
+      <BottomNav tab={tab} setTab={setTab} elder={elder}/>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
